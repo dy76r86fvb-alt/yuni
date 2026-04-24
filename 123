@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>资产监控</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Noto+Sans+SC:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080A0F;
+    --surface: #0F1218;
+    --surface2: #151A22;
+    --border: #1E2530;
+    --teal: #00E5C0;
+    --orange: #FF8C00;
+    --green: #39FF6E;
+    --red: #FF4466;
+    --muted: #3A4555;
+    --text: #C8D6E5;
+    --dim: #566370;
+  }
+  
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; overflow-x: hidden; background: var(--bg); color: var(--text); }
+  body {
+    font-family: 'Noto Sans SC', sans-serif;
+    min-height: 100vh;
+    padding: 24px 16px 100px;
+  }
+
+  /* 头部样式 */
+  .header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 20px; }
+  .eyebrow { font-family: 'Space Mono', monospace; font-size: 9px; letter-spacing: 3px; color: var(--muted); margin-bottom: 6px; }
+  .total { font-family: 'Space Mono', monospace; font-size: 28px; font-weight: 700; color: #fff; }
+  .subtitle { font-size: 11px; color: var(--dim); margin-top: 4px; }
+  .refresh-btn {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--teal);
+    font-family: 'Space Mono', monospace; font-size: 10px;
+    padding: 8px 12px; cursor: pointer; display: flex; align-items: center; gap: 6px;
+  }
+  .spin { display: inline-block; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .status-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; font-family: 'Space Mono', monospace; font-size: 9px; color: var(--dim); }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* 图表区域 */
+  .chart-section { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+  .pie-wrap { position: relative; flex-shrink: 0; width: 100px; height: 100px; }
+  .pie-wrap svg { transform: rotate(-90deg); }
+  .pie-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); text-align: center; }
+  .pie-center .lbl { font-family: 'Space Mono', monospace; font-size: 8px; color: var(--dim); display: block; }
+  .pie-center .val { font-family: 'Space Mono', monospace; font-size: 12px; font-weight: 700; color: #fff; }
+  
+  .pie-legend { flex: 1; min-width: 0; }
+  .pie-legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .ldot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .linfo { flex: 1; min-width: 0; }
+  .lname { font-size: 10px; color: var(--dim); margin-bottom: 2px; }
+  .lval { font-family: 'Space Mono', monospace; font-size: 12px; font-weight: 700; color: #fff; }
+  .lpct { font-family: 'Space Mono', monospace; font-size: 11px; flex-shrink: 0; }
+
+  /* 资产列表列表 */
+  .section { margin-bottom: 12px; }
+  .section-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px 12px 0 0; cursor: pointer; }
+  .section.collapsed .section-header { border-radius: 12px; }
+  .shl { display: flex; align-items: center; gap: 10px; }
+  .sdot { width: 10px; height: 10px; border-radius: 50%; }
+  .sname { font-size: 12px; color: var(--dim); margin-bottom: 2px; }
+  .stotal { font-family: 'Space Mono', monospace; font-size: 15px; font-weight: 700; color: #fff; }
+  .spct { font-family: 'Space Mono', monospace; font-size: 14px; font-weight: 700; }
+  .schev { font-size: 10px; color: var(--muted); transition: transform 0.2s; }
+  .section.collapsed .schev { transform: rotate(-90deg); }
+  .section.collapsed .items { display: none; }
+  
+  .items { border: 1px solid var(--border); border-top: none; border-radius: 0 0 12px 12px; overflow: hidden; background: rgba(15,18,24,0.5); }
+  .item { display: flex; align-items: center; padding: 10px 14px; border-top: 1px solid var(--border); gap: 8px; }
+  .iicon { font-size: 13px; width: 20px; text-align: center; flex-shrink: 0; }
+  .iinfo { flex: 1; min-width: 0; }
+  .iname { font-size: 11px; color: var(--dim); }
+  .iprice { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--muted); }
+  .ival { font-family: 'Space Mono', monospace; font-size: 12px; color: #fff; flex-shrink: 0; }
+  .itag { font-family: 'Space Mono', monospace; font-size: 9px; padding: 2px 5px; border-radius: 4px; background: var(--surface2); color: var(--muted); border: 1px solid var(--border); flex-shrink: 0; }
+  .tg { color: var(--green) !important; border-color: rgba(57,255,110,0.2) !important; background: rgba(57,255,110,0.05) !important; }
+
+  /* 编辑按钮 */
+  .edit-btn {
+    position: fixed; bottom: 24px; right: 20px;
+    background: var(--teal); color: #000; border: none;
+    border-radius: 50px; padding: 13px 22px;
+    font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700;
+    cursor: pointer; box-shadow: 0 4px 24px rgba(0,229,192,0.35);
+    z-index: 50;
+  }
+
+  /* 弹窗样式修正 */
+  .overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.85); z-index: 100;
+    overflow-y: auto; padding: 20px 16px 40px;
+  }
+  .overlay.open { display: block; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 20px; max-width: 480px; margin: 0 auto;
+    position: relative;
+  }
+  .modal-close {
+    position: absolute; top: 16px; right: 16px;
+    color: var(--dim); font-size: 18px; cursor: pointer;
+    padding: 4px;
+  }
+  .modal-title { font-family: 'Space Mono', monospace; font-size: 12px; color: var(--teal); margin-bottom: 16px; letter-spacing: 1px; }
+  .modal-sec { font-family: 'Space Mono', monospace; font-size: 9px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; margin: 14px 0 10px; }
+  
+  .mrow { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .mrow label { font-size: 11px; color: var(--dim); flex: 1; }
+  .mrow input {
+    width: 120px; flex-shrink: 0;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; color: #fff;
+    font-family: 'Space Mono', monospace; font-size: 11px;
+    padding: 7px 10px; outline: none;
+  }
+  .mrow input:focus { border-color: var(--teal); }
+  
+  .divider { height: 1px; background: var(--border); margin: 14px 0; }
+  .mactions { display: flex; gap: 10px; margin-top: 20px; }
+  .btn-save { flex: 1; background: var(--teal); color: #000; border: none; border-radius: 8px; padding: 12px; font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .btn-cancel { flex: 1; background: var(--surface2); color: var(--dim); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-family: 'Space Mono', monospace; font-size: 11px; cursor: pointer; }
+
+  /* 增加一个内部滚动区域，防止输入框太多溢出 */
+  .modal-content { max-height: 60vh; overflow-y: auto; padding-right: 4px; }
+  .modal-content::-webkit-scrollbar { width: 4px; }
+  .modal-content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="eyebrow">MY PORTFOLIO</div>
+    <div class="total" id="totalDisplay">¥ —</div>
+    <div class="subtitle" id="lastUpdate">正在加载...</div>
+  </div>
+  <button class="refresh-btn" onclick="fetchPrices(true)">
+    <span id="refreshIcon">↻</span> 刷新
+  </button>
+</div>
+
+<div class="status-bar">
+  <div class="status-dot"></div>
+  <span id="statusText">正在连接 API...</span>
+</div>
+
+<div class="chart-section">
+  <div class="pie-wrap">
+    <svg width="100" height="100" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="38" fill="none" stroke="#1E2530" stroke-width="16"/>
+      <circle cx="50" cy="50" r="38" fill="none" stroke="#00E5C0" stroke-width="16" id="pieStock" stroke-dasharray="0 238.9"/>
+      <circle cx="50" cy="50" r="38" fill="none" stroke="#FF8C00" stroke-width="16" id="pieCrypto" stroke-dasharray="0 238.9" stroke-dashoffset="0"/>
+    </svg>
+    <div class="pie-center">
+      <span class="lbl">总资产</span>
+      <span class="val" id="pieTotalVal">—</span>
+    </div>
+  </div>
+  <div class="pie-legend">
+    <div class="pie-legend-item">
+      <div class="ldot" style="background:#00E5C0"></div>
+      <div class="linfo">
+        <div class="lname">🇺🇸 美股基金</div>
+        <div class="lval" id="stockTotalDisplay">¥—</div>
+      </div>
+      <div class="lpct" style="color:#00E5C0" id="stockPctDisplay">—%</div>
+    </div>
+    <div class="pie-legend-item">
+      <div class="ldot" style="background:#FF8C00"></div>
+      <div class="linfo">
+        <div class="lname">🪙 币圈资产</div>
+        <div class="lval" id="cryptoTotalDisplay">¥—</div>
+      </div>
+      <div class="lpct" style="color:#FF8C00" id="cryptoPctDisplay">—%</div>
+    </div>
+  </div>
+</div>
+
+<div class="section" id="stockSection">
+  <div class="section-header" onclick="toggleSection('stockSection')">
+    <div class="shl">
+      <div class="sdot" style="background:#00E5C0"></div>
+      <div>
+        <div class="sname">美股基金 + 余额宝</div>
+        <div class="stotal" id="stockSectionTotal">¥—</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <div class="spct" style="color:#00E5C0" id="stockSectionPct">—%</div>
+      <div class="schev">▼</div>
+    </div>
+  </div>
+  <div class="items" id="stockItems"></div>
+</div>
+
+<div class="section" id="cryptoSection">
+  <div class="section-header" onclick="toggleSection('cryptoSection')">
+    <div class="shl">
+      <div class="sdot" style="background:#FF8C00"></div>
+      <div>
+        <div class="sname">币圈资产</div>
+        <div class="stotal" id="cryptoSectionTotal">¥—</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <div class="spct" style="color:#FF8C00" id="cryptoSectionPct">—%</div>
+      <div class="schev">▼</div>
+    </div>
+  </div>
+  <div class="items" id="cryptoItems"></div>
+</div>
+
+<button class="edit-btn" onclick="openModal()">✎ 编辑持仓</button>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="modal-close" onclick="closeModal()">✕</div>
+    <div class="modal-title">✎ 编辑持仓</div>
+    
+    <div class="modal-content">
+      <div class="modal-sec">🇺🇸 美股基金（人民币）</div>
+      <div id="stockInputs"></div>
+      <div class="divider"></div>
+      <div class="modal-sec">🪙 币圈（持币数量）</div>
+      <div id="cryptoInputs"></div>
+      <div class="divider"></div>
+      <div class="modal-sec">⚙️ 汇率</div>
+      <div class="mrow">
+        <label>美元兑人民币</label>
+        <input type="number" id="inputRate" step="0.01">
+      </div>
+    </div>
+
+    <div class="mactions">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-save" onclick="saveAndClose()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// 初始化数据
+let holdings = JSON.parse(localStorage.getItem('portfolio_v2')) || {
+  usdRate: 7.24,
+  stocks: [
+    { name: '华安纳斯达克100', icon: '📈', value: 353.49, gain: '+7.58%' },
+    { name: '摩根标普500',     icon: '📈', value: 382.59, gain: '+3.81%' },
+    { name: '广发纳斯达克100', icon: '📈', value: 108.13, gain: '+8.13%' },
+    { name: '易方达标普500',   icon: '📈', value: 84.04,  gain: '+5.05%' },
+    { name: '余额宝',          icon: '🏦', value: 30.55,  gain: '活期'   },
+  ],
+  crypto: [
+    { symbol: 'BTC',   icon: '₿',  qty: 0.00044249   },
+    { symbol: 'ETH',   icon: 'Ξ',  qty: 0.00649104   },
+    { symbol: 'USDT',  icon: '💵', qty: 30.96545124  },
+    { symbol: 'SOL',   icon: '◎',  qty: 0.11253588   },
+    { symbol: 'BNB',   icon: '🔶', qty: 0.01015393   },
+    { symbol: 'PEPE',  icon: '🐸', qty: 1482370.578  },
+    { symbol: 'PENGU', icon: '🐧', qty: 642.509      },
+    { symbol: 'AAVE',  icon: '👻', qty: 0.05195041   },
+    { symbol: 'DOGE',  icon: '🐕', qty: 26.97437279  },
+  ]
+};
+
+let prices = {};
+
+// 获取价格逻辑
+async function fetchPrices(manual = false) {
+  const refreshIcon = document.getElementById('refreshIcon');
+  refreshIcon.classList.add('spin');
+  
+  const nonStable = holdings.crypto.filter(c => c.symbol !== 'USDT');
+
+  try {
+    // 尝试直接获取 OKX 价格（受跨域影响可能失败）
+    const results = await Promise.all(
+      nonStable.map(c =>
+        fetch(`https://www.okx.com/api/v5/market/ticker?instId=${c.symbol}-USDT`)
+          .then(r => r.json())
+          .catch(() => null)
+      )
+    );
+    
+    results.forEach((r, i) => {
+      if (r && r.data && r.data[0]) {
+        prices[nonStable[i].symbol] = parseFloat(r.data[0].last);
+      }
+    });
+    prices['USDT'] = 1;
+
+    const now = new Date();
+    const t = now.toTimeString().split(' ')[0];
+    document.getElementById('lastUpdate').textContent = `最后更新：${t}`;
+    document.getElementById('statusText').textContent = '价格已同步';
+  } catch(e) {
+    document.getElementById('statusText').textContent = '⚠ 价格同步受限 (CORS)';
+  }
+
+  refreshIcon.classList.remove('spin');
+  render();
+}
+
+// 渲染逻辑
+function render() {
+  const rate = holdings.usdRate;
+  const stockTotal = holdings.stocks.reduce((s, x) => s + x.value, 0);
+  let cryptoTotal = 0;
+  
+  holdings.crypto.forEach(c => {
+    cryptoTotal += c.qty * (prices[c.symbol] || 0) * rate;
+  });
+  
+  const grand = stockTotal + cryptoTotal;
+  const sp = grand ? (stockTotal / grand * 100).toFixed(1) : 0;
+  const cp = grand ? (cryptoTotal / grand * 100).toFixed(1) : 0;
+
+  document.getElementById('totalDisplay').textContent = '¥ ' + grand.toLocaleString(undefined, {maximumFractionDigits:0});
+  document.getElementById('pieTotalVal').textContent = '¥' + Math.round(grand);
+  document.getElementById('stockTotalDisplay').textContent = '¥' + stockTotal.toFixed(2);
+  document.getElementById('cryptoTotalDisplay').textContent = '¥' + cryptoTotal.toFixed(2);
+  document.getElementById('stockPctDisplay').textContent = sp + '%';
+  document.getElementById('cryptoPctDisplay').textContent = cp + '%';
+  document.getElementById('stockSectionTotal').textContent = '¥' + stockTotal.toFixed(2);
+  document.getElementById('cryptoSectionTotal').textContent = '¥' + cryptoTotal.toFixed(2);
+  document.getElementById('stockSectionPct').textContent = sp + '%';
+  document.getElementById('cryptoSectionPct').textContent = cp + '%';
+
+  const C = 238.9;
+  const sa = (sp / 100) * C;
+  const ca = (cp / 100) * C;
+  document.getElementById('pieStock').setAttribute('stroke-dasharray', `${sa} ${C}`);
+  document.getElementById('pieCrypto').setAttribute('stroke-dasharray', `${ca} ${C}`);
+  document.getElementById('pieCrypto').setAttribute('stroke-dashoffset', `-${sa}`);
+
+  document.getElementById('stockItems').innerHTML = holdings.stocks.map(s => `
+    <div class="item">
+      <div class="iicon">${s.icon}</div>
+      <div class="iinfo"><div class="iname">${s.name}</div></div>
+      <div class="ival">¥${s.value.toFixed(2)}</div>
+      <div class="itag ${s.gain.includes('+') ? 'tg' : ''}">${s.gain}</div>
+    </div>`).join('');
+
+  document.getElementById('cryptoItems').innerHTML = holdings.crypto.map(c => {
+    const p = prices[c.symbol] || 0;
+    const usd = c.qty * p;
+    const cny = usd * rate;
+    const pstr = p > 0 
+      ? (c.symbol === 'USDT' ? '¥' + rate.toFixed(2) : '$' + (p < 1 ? p.toFixed(6) : p.toLocaleString())) 
+      : '获取中...';
+    return `
+    <div class="item">
+      <div class="iicon">${c.icon}</div>
+      <div class="iinfo"><div class="iname">${c.symbol}</div><div class="iprice">${pstr}</div></div>
+      <div class="ival">¥${cny.toFixed(2)}</div>
+      <div class="itag">${usd.toFixed(2)}U</div>
+    </div>`;
+  }).join('');
+}
+
+// 弹窗交互
+function toggleSection(id) { document.getElementById(id).classList.toggle('collapsed'); }
+
+function openModal() {
+  document.getElementById('stockInputs').innerHTML = holdings.stocks.map((s,i) =>
+    `<div class="mrow"><label>${s.icon} ${s.name}</label><input type="number" id="s${i}" value="${s.value}" step="0.01"></div>`
+  ).join('');
+  document.getElementById('cryptoInputs').innerHTML = holdings.crypto.map((c,i) =>
+    `<div class="mrow"><label>${c.icon} ${c.symbol}</label><input type="number" id="c${i}" value="${c.qty}" step="any"></div>`
+  ).join('');
+  document.getElementById('inputRate').value = holdings.usdRate;
+  document.getElementById('overlay').classList.add('open');
+}
+
+function closeModal() { document.getElementById('overlay').classList.remove('open'); }
+
+function saveAndClose() {
+  holdings.stocks.forEach((s,i) => { const v = parseFloat(document.getElementById(`s${i}`).value); if(!isNaN(v)) s.value = v; });
+  holdings.crypto.forEach((c,i) => { const v = parseFloat(document.getElementById(`c${i}`).value); if(!isNaN(v)) c.qty = v; });
+  const r = parseFloat(document.getElementById('inputRate').value);
+  if(!isNaN(r)) holdings.usdRate = r;
+  localStorage.setItem('portfolio_v2', JSON.stringify(holdings));
+  closeModal();
+  render();
+}
+
+fetchPrices();
+setInterval(fetchPrices, 60000); // 1分钟刷新一次
+</script>
+</body>
+</html>
